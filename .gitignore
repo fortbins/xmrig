@@ -1,0 +1,5 @@
+xmrig.ps1
+logs/
+*.log
+desktop.ini
+Thumbs.db
