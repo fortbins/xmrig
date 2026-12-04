@@ -1,38 +1,29 @@
 function Get-RigId {
     $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
     $rawName = $cpu.Name
-    
-    # 1. Очистка названия процессора от мусора (Intel, AMD, Core, CPU, Processor, @, GHz и т.д.)
     $cleanName = $rawName -replace '(?i)\b(Intel|AMD|Core|CPU|Processor|with|Radeon|Graphics|APU|\d+-Core|Celeron|Pentium|Xeon)\b', '' `
                           -replace '(?i)\(R\)|\(TM\)|@|\d+\.\d+GHz|\d+\.\d+s', '' `
                           -replace '[^\w\-]', ' ' `
                           -replace '\s+', '-' `
                           -replace '(-{2,})', '-' `
                           -replace '^[-\s]+|[-\s]+$', ''
-
-    # 2. Получение уникального системного MachineGuid
     try {
         $machineGuid = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Cryptography" -Name "MachineGuid" -ErrorAction Stop).MachineGuid
     } catch {
-        # Fallback на имя ПК, если доступ к реестру по какой-то причине заблокирован
         $machineGuid = $env:COMPUTERNAME
     }
-
-    # 3. Характеристики (Ядра / Потоки / L3 Кэш)
     $cores = $cpu.NumberOfCores
     $threads = $cpu.NumberOfLogicalProcessors
     $l3 = [math]::Round($cpu.L3CacheSize / 1024)
-    
     return "$machineGuid`:$cleanName`:$cores`:$threads`:${l3}MB"
 }
-
 function New-XmrigConfig {
-    $cfg = $Global:ConfigFile.Trim()
-    $log = $Global:MinerLogFile.Trim()
+    $cfg = $Global:ConfigFile
+    $log = $Global:MinerLogFile
     if (Test-Path $cfg) {
         try {
             $existing = Get-Content $cfg -Raw | ConvertFrom-Json
-            if ($existing.pools -and $existing.pools[0].user -eq $Global:Wallet.Trim()) {
+            if ($existing.pools -and $existing.pools[0].user -eq $Global:Wallet) {
                 Write-Log "Config already exists and valid"
                 return
             }
@@ -67,8 +58,8 @@ function New-XmrigConfig {
             [ordered]@{
                 "algo" = "rx/0"
                 "coin" = "monero"
-                "url" = $Global:PoolUrl.Trim()
-                "user" = $Global:Wallet.Trim()
+                "url" = $Global:PoolUrl
+                "user" = $Global:Wallet
                 "pass" = "x"
                 "rig-id" = $rigId
                 "nicehash" = $false
