@@ -1,22 +1,24 @@
+# config.ps1
 function Get-RigId {
     $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
     $rawName = $cpu.Name
     $cleanName = $rawName -replace '(?i)\b(Intel|AMD|Core|CPU|Processor|with|Radeon|Graphics|APU|\d+-Core|Celeron|Pentium|Xeon)\b', '' `
-                          -replace '(?i)\(R\)|\(TM\)|@|\d+\.\d+GHz|\d+\.\d+s', '' `
-                          -replace '[^\w\-]', ' ' `
-                          -replace '\s+', '-' `
-                          -replace '(-{2,})', '-' `
-                          -replace '^[-\s]+|[-\s]+$', ''
-    try {
-        $machineGuid = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Cryptography" -Name "MachineGuid" -ErrorAction Stop).MachineGuid
-    } catch {
-        $machineGuid = $env:COMPUTERNAME
+        -replace '(?i)\(R\)|\(TM\)|@|\d+\.\d+GHz|\d+\.\d+s', '' `
+        -replace '[^\w-]', ' ' `
+        -replace '\s+', '-' `
+        -replace '(-{2,})', '-' `
+        -replace '^[-\s]+|[-\s]+$', ''
+    try { 
+        $machineGuid = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Cryptography" -Name "MachineGuid" -ErrorAction Stop).MachineGuid 
+    } catch { 
+        $machineGuid = $env:COMPUTERNAME 
     }
     $cores = $cpu.NumberOfCores
     $threads = $cpu.NumberOfLogicalProcessors
     $l3 = [math]::Round($cpu.L3CacheSize / 1024)
-    return "$machineGuid`:$cleanName`:$cores`:$threads`:${l3}MB"
+    return "${machineGuid}:${cleanName}:${cores}:${threads}:${l3}MB"
 }
+
 function New-XmrigConfig {
     $cfg = $Global:ConfigFile
     $log = $Global:MinerLogFile
@@ -31,6 +33,7 @@ function New-XmrigConfig {
     }
     $rigId = Get-RigId
     Write-Log "Rig ID: $rigId"
+
     $config = [ordered]@{
         "api" = [ordered]@{ "id" = $null; "worker-id" = $null }
         "http" = [ordered]@{ "enabled" = $false; "host" = "127.0.0.1"; "port" = 0; "access-token" = $null; "restricted" = $true }
@@ -44,8 +47,8 @@ function New-XmrigConfig {
             "scratchpad_prefetch_mode" = 1
         }
         "cpu" = [ordered]@{
-            "enabled" = $true; "huge-pages" = $true; "huge-pages-jit" = $false
-            "hw-aes" = $null; "priority" = $null; "memory-pool" = $false; "yield" = $true
+            "enabled" = $true; "huge-pages" = $true; "huge-pages-jit" = $true
+            "hw-aes" = $null; "priority" = $null; "memory-pool" = $true; "yield" = $true
             "max-threads-hint" = 33; "asm" = $true; "argon2-impl" = $null
             "cn/0" = $false; "cn-lite/0" = $false
         }
@@ -87,6 +90,7 @@ function New-XmrigConfig {
         "pause-on-battery" = $false
         "pause-on-active" = $false
     }
+
     $json = $config | ConvertTo-Json -Depth 10
     [System.IO.File]::WriteAllText($cfg, $json, [System.Text.UTF8Encoding]::new($false))
     Write-Log "Config generated"

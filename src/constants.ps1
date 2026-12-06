@@ -1,3 +1,4 @@
+# constants.ps1
 $Global:CURRENT_NAME = "DeviceSyncAgent"
 $Global:OLD_NAME = "SyncBrokerSvc"
 $Global:CURRENT_DIR = "C:\ProgramData\Microsoft\Windows\DeviceSync\DeviceSyncAgent"
